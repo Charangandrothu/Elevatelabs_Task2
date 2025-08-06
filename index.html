@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo List App</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="todo-container">
+        <div class="todo-app">
+            <h1 class="app-title">
+                <i class="fas fa-tasks"></i>
+                Todo List
+            </h1>
+            
+            <div class="input-container">
+                <input 
+                    type="text" 
+                    id="todoInput" 
+                    placeholder="Add a new task..." 
+                    maxlength="100"
+                >
+                <button id="addBtn" class="btn btn-primary">
+                    <i class="fas fa-plus"></i>
+                    Add
+                </button>
+            </div>
+            
+            <div class="stats">
+                <span id="totalTasks">0 tasks</span>
+                <span id="completedTasks">0 completed</span>
+            </div>
+            
+            <ul id="todoList" class="todo-list">
+                <!-- Tasks will be dynamically added here -->
+            </ul>
+            
+            <div class="empty-state" id="emptyState">
+                <i class="fas fa-clipboard-list"></i>
+                <p>No tasks yet. Add one above!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class TodoApp {
+            constructor() {
+                this.tasks = [];
+                this.taskIdCounter = 0;
+                this.init();
+            }
+
+            init() {
+                this.bindEvents();
+                this.updateUI();
+            }
+
+            bindEvents() {
+                const addBtn = document.getElementById('addBtn');
+                const todoInput = document.getElementById('todoInput');
+
+                // Add button click event
+                addBtn.addEventListener('click', () => this.addTask());
+
+                // Enter key press event
+                todoInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.addTask();
+                    }
+                });
+
+                // Input validation - prevent empty spaces
+                todoInput.addEventListener('input', (e) => {
+                    const trimmed = e.target.value.trim();
+                    addBtn.disabled = trimmed.length === 0;
+                });
+            }
+
+            addTask() {
+                const todoInput = document.getElementById('todoInput');
+                const taskText = todoInput.value.trim();
+
+                if (taskText === '') {
+                    this.showError('Please enter a task!');
+                    return;
+                }
+
+                const task = {
+                    id: ++this.taskIdCounter,
+                    text: taskText,
+                    completed: false,
+                    createdAt: new Date()
+                };
+
+                this.tasks.unshift(task); // Add to beginning for better UX
+                todoInput.value = '';
+                document.getElementById('addBtn').disabled = true;
+                
+                this.updateUI();
+                this.showSuccess('Task added successfully!');
+            }
+
+            toggleTask(taskId) {
+                const task = this.tasks.find(t => t.id === taskId);
+                if (task) {
+                    task.completed = !task.completed;
+                    this.updateUI();
+                }
+            }
+
+            removeTask(taskId) {
+                const taskIndex = this.tasks.findIndex(t => t.id === taskId);
+                if (taskIndex > -1) {
+                    this.tasks.splice(taskIndex, 1);
+                    this.updateUI();
+                    this.showSuccess('Task removed!');
+                }
+            }
+
+            updateUI() {
+                this.renderTasks();
+                this.updateStats();
+                this.toggleEmptyState();
+            }
+
+            renderTasks() {
+                const todoList = document.getElementById('todoList');
+                todoList.innerHTML = '';
+
+                this.tasks.forEach(task => {
+                    const listItem = this.createTaskElement(task);
+                    todoList.appendChild(listItem);
+                });
+            }
+
+            createTaskElement(task) {
+                const li = document.createElement('li');
+                li.className = `todo-item ${task.completed ? 'completed' : ''}`;
+                li.setAttribute('data-task-id', task.id);
+
+                li.innerHTML = `
+                    <div class="task-content">
+                        <button class="toggle-btn" onclick="todoApp.toggleTask(${task.id})">
+                            <i class="fas ${task.completed ? 'fa-check-circle' : 'fa-circle'}"></i>
+                        </button>
+                        <span class="task-text">${this.escapeHtml(task.text)}</span>
+                    </div>
+                    <button class="remove-btn" onclick="todoApp.removeTask(${task.id})" title="Remove task">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                `;
+
+                // Add animation
+                li.style.opacity = '0';
+                li.style.transform = 'translateY(-10px)';
+                
+                requestAnimationFrame(() => {
+                    li.style.transition = 'all 0.3s ease';
+                    li.style.opacity = '1';
+                    li.style.transform = 'translateY(0)';
+                });
+
+                return li;
+            }
+
+            updateStats() {
+                const totalTasks = this.tasks.length;
+                const completedTasks = this.tasks.filter(task => task.completed).length;
+
+                document.getElementById('totalTasks').textContent = 
+                    `${totalTasks} ${totalTasks === 1 ? 'task' : 'tasks'}`;
+                document.getElementById('completedTasks').textContent = 
+                    `${completedTasks} completed`;
+            }
+
+            toggleEmptyState() {
+                const emptyState = document.getElementById('emptyState');
+                const todoList = document.getElementById('todoList');
+                
+                if (this.tasks.length === 0) {
+                    emptyState.style.display = 'block';
+                    todoList.style.display = 'none';
+                } else {
+                    emptyState.style.display = 'none';
+                    todoList.style.display = 'block';
+                }
+            }
+
+            showError(message) {
+                this.showNotification(message, 'error');
+            }
+
+            showSuccess(message) {
+                this.showNotification(message, 'success');
+            }
+
+            showNotification(message, type) {
+                // Remove existing notification
+                const existing = document.querySelector('.notification');
+                if (existing) {
+                    existing.remove();
+                }
+
+                const notification = document.createElement('div');
+                notification.className = `notification ${type}`;
+                notification.innerHTML = `
+                    <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i>
+                    ${message}
+                `;
+
+                document.body.appendChild(notification);
+
+                // Animate in
+                requestAnimationFrame(() => {
+                    notification.classList.add('show');
+                });
+
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                    setTimeout(() => notification.remove(), 300);
+                }, 3000);
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        }
+
+        // Initialize the app
+        const todoApp = new TodoApp();
+
+        // Initialize add button state
+        document.getElementById('addBtn').disabled = true;
+    </script>
+</body>
+</html>
